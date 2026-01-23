@@ -73,3 +73,15 @@ func (db *DbContext) Query(
 
 	return result.Items, nil
 }
+
+func (db *DbContext) PutItem(table string,  item map[string]types.AttributeValue) error {
+	_, err :=db.client.PutItem(context.TODO(), &dynamodb.PutItemInput{
+		TableName: aws.String(table),
+		Item: item,
+	})
+
+	if err != nil {
+		return errors.New("Failed to add item to database")
+	}
+	return nil
+}

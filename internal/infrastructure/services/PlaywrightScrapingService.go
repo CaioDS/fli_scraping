@@ -31,7 +31,7 @@ func NewPlaywrightScrapingService() *PlaywrightScrapingService {
 	}
 }
 
-func (s *PlaywrightScrapingService) Run() (*[]models.SdkVersion, error) {
+func (s *PlaywrightScrapingService) Run(osVersion models.OsVersionType) (*[]models.SdkVersion, error) {
 	browser, err := s.playwright.Chromium.Launch(
 		playwright.BrowserTypeLaunchOptions{
 			Headless: playwright.Bool(false),
@@ -77,14 +77,14 @@ func (s *PlaywrightScrapingService) Run() (*[]models.SdkVersion, error) {
 	}
 
 	// Select OS system
-	err = s.selectOSVersion(page, models.MacOS)
+	err = s.selectOSVersion(page, osVersion)
 	if err != nil {
 		log.Fatalf("failed to select OS System: %v", err)
 		return nil, err
 	}
 	
 	// Scroll to table of version filtered by OS
-	html, err := s.scrollToElement(page, "table#downloads-"+models.MacOS.String()+"-stable")
+	html, err := s.scrollToElement(page, "table#downloads-"+osVersion.String()+"-stable")
 	if err != nil {
 		log.Fatalf("failed to select OS System: %v", err)
 		return nil, err

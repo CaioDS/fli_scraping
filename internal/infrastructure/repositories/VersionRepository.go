@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"errors"
 	"log"
 
 	"github.com/CaioDS/fli_scraping/internal/domain/models"
@@ -31,4 +32,13 @@ func (v *VersionRepository) GetVersions() (*[]models.Version, error) {
 	attributevalue.UnmarshalListOfMaps(result, &parsedResults)
 
 	return &parsedResults, nil
+}
+
+func (v *VersionRepository) AddVersion(version models.Version) error {
+	item, err := attributevalue.MarshalMap(version)
+	if err != nil {
+		return errors.New("Failed to marshal version: " + err.Error())
+	}
+
+	return v.dbContext.PutItem("sdk_versions", item)
 }
