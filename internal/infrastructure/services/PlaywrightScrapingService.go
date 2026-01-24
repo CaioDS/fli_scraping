@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/CaioDS/fli_scraping/internal/domain/dto"
 	"github.com/CaioDS/fli_scraping/internal/domain/models"
 	"github.com/PuerkitoBio/goquery"
 	"github.com/playwright-community/playwright-go"
@@ -31,7 +34,99 @@ func NewPlaywrightScrapingService() *PlaywrightScrapingService {
 	}
 }
 
-func (s *PlaywrightScrapingService) Run(osVersion models.OsVersionType) (*[]models.SdkVersion, error) {
+func (s *PlaywrightScrapingService) Run() (*[]models.Version, error) {
+	channels := make(chan dto.ExtractByVersionDto, 3)
+	wg := sync.WaitGroup{}
+
+	wg.Add(1)
+	go s.ExtractByVersion(models.Windows, channels, &wg)
+	wg.Add(1)
+	go s.ExtractByVersion(models.Linux, channels, &wg)
+	wg.Add(1)
+	go s.ExtractByVersion(models.MacOS, channels, &wg)
+
+	log.Println("Waiting for threads...")
+	wg.Wait()
+	log.Println("Closing channels...")
+	close(channels)
+
+	var versions []models.Version
+	for ch := range channels {
+		for _, version := range *ch.Versions {
+			idx := slices.IndexFunc(versions, func(v models.Version) bool { return v.Version == version.Version })
+			var parsedVersion models.Version
+			if idx == -1 {
+				switch ch.OsSystem {
+				case models.Linux:
+					parsedVersion = models.Version{
+						Version: version.Version,
+						Linux_x64: version.Url,
+					}
+				case models.Windows: 
+					parsedVersion = models.Version{
+						Version: version.Version,
+						Windows: version.Url,
+					}
+				
+				case models.MacOS: 
+					if strings.Contains(version.Url, "arm64") {
+						parsedVersion = models.Version{
+							Version: version.Version,
+							Darwin_arm64: version.Url,
+						}
+					} else {
+						parsedVersion = models.Version{
+							Version: version.Version,
+							Darwin_intel: version.Url,
+						}
+					}
+				}
+				versions = append(versions, parsedVersion)
+			} else {
+				parsedVersion = versions[idx]
+				switch ch.OsSystem {
+				case models.Linux:
+					parsedVersion.Linux_x64 = version.Url
+				case models.Windows: 
+					parsedVersion.Windows = version.Url
+				case models.MacOS: 
+					if strings.Contains(version.Url, "arm64") {
+						parsedVersion.Darwin_arm64 = version.Url
+					} else {
+						parsedVersion.Darwin_intel = version.Url
+					}
+				}
+				versions[idx] = parsedVersion
+			}
+
+		}
+	}
+
+	return &versions, nil
+}
+
+func (s *PlaywrightScrapingService) ExtractByVersion(
+	osVersion models.OsVersionType, 
+	channel chan dto.ExtractByVersionDto,
+	wg *sync.WaitGroup,
+) {
+	defer wg.Done()
+
+	sdkVersions, err := s.ExecuteByVersion(osVersion)
+	if err != nil {
+		channel <- dto.ExtractByVersionDto{
+			OsSystem: osVersion,
+			Versions: nil,
+		}
+	}
+
+	channel <- dto.ExtractByVersionDto{
+		OsSystem: osVersion,
+		Versions: sdkVersions,
+	}
+}
+
+func (s *PlaywrightScrapingService) ExecuteByVersion(osVersion models.OsVersionType) (*[]models.SdkVersion, error) {
 	browser, err := s.playwright.Chromium.Launch(
 		playwright.BrowserTypeLaunchOptions{
 			Headless: playwright.Bool(false),
