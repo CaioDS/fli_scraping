@@ -35,7 +35,7 @@ func (v *VersionRepository) GetVersions() (*[]models.Version, error) {
 }
 
 func (v *VersionRepository) AddVersion(version models.Version) error {
-	item, err := attributevalue.MarshalMap(version)
+	item, err := attributevalue.MarshalMap(version.ToAttributeObj())
 	if err != nil {
 		return errors.New("Failed to marshal version: " + err.Error())
 	}

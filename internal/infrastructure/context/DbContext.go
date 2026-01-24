@@ -81,7 +81,8 @@ func (db *DbContext) PutItem(table string,  item map[string]types.AttributeValue
 	})
 
 	if err != nil {
-		return errors.New("Failed to add item to database")
+		log.Fatalln("Failed to add item to database: ", err)
+		return err
 	}
 	return nil
 }

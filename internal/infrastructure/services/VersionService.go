@@ -18,6 +18,23 @@ func NewVersionService(versionRepostory *repositories.VersionRepository) *Versio
 	}
 }
 
+func (s *VersionService) GetVersions() (*[]models.Version, error) {
+	versions, err := s.versionRepository.GetVersions()
+	if err != nil {
+		log.Fatalln("Fail to retrieve versions")
+		return nil, err
+	}
+
+	return versions, nil
+}
+
+func (s *VersionService) AddVersion(version models.Version) {
+	err := s.versionRepository.AddVersion(version)
+	if err != nil {
+		log.Fatalln("Error adding version:", err)
+	}
+}
+
 func (s *VersionService) AddVersionsBatch(batch []models.Version) {
 	channels := make(chan error, len(batch))
 	wg := sync.WaitGroup{}
@@ -27,7 +44,6 @@ func (s *VersionService) AddVersionsBatch(batch []models.Version) {
 
 		go func(index int, channel chan error, wg *sync.WaitGroup) {
 			defer wg.Done()
-
 			err := s.versionRepository.AddVersion(batch[index])
 			if err != nil {
 				channel <- err
