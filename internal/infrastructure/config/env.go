@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log"
 	"os"
 	"sync"
 
@@ -17,11 +18,13 @@ var (
 	once sync.Once
 )
 
-func Get() *Env {
+func Get(filepath string) *Env {
 	once.Do(func() {
-		err := godotenv.Load()
+		log.Println("ENV -> ", filepath)
+		err := godotenv.Load(filepath)
 		if err != nil {
-			panic("failed to load env variables")
+			log.Println("failed to load env variables", err)
+			panic(err)
 		}
 
 		instance = &Env{

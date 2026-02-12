@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"slices"
 
@@ -16,7 +17,9 @@ func main() {
 	fmt.Println("Starting FLI Scraping Service")
 	
 	// ENV SETUP
-	env := config.Get()
+	envPath := flag.String("config", ".env", "Path to the .env file")
+	flag.Parse()
+	env := config.Get(*envPath)
 	
 	// DB CONTEXT
 	dbContext, err := context.NewDbContext(env.DynamoEndpoint, env.DynamoRegion)
